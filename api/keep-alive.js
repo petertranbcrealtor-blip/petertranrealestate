@@ -17,7 +17,13 @@ export default async function handler(req, res) {
 
   const key = req.query.key;
   if (!process.env.KEEPALIVE_SECRET || key !== process.env.KEEPALIVE_SECRET) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({
+      error: 'Unauthorized',
+      debug: {
+        secretConfiguredOnServer: !!process.env.KEEPALIVE_SECRET,
+        keyReceivedInUrl: !!key,
+      },
+    });
   }
 
   const supabaseUrl = process.env.SUPABASE_URL;

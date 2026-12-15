@@ -1,7 +1,11 @@
 // POST /api/lead-bulk
-// Body: { leads: [ { name, email, phone, source, status, message, notes }, ... ] }
+// Body: { leads: [ { name, email, phone, source, status, message, notes, priority, follow_up_at }, ... ] }
 // Bulk-inserts leads (e.g. from a CSV import in the CRM dashboard) in a single database call.
 // Protected by ADMIN_TOKEN — same as the other admin-only endpoints.
+// Bundle 2: priority is kept only when it is hot/warm/cold; follow_up_at only when YYYY-MM-DD.
+// Anything else in those columns is ignored (set to null), never a failed import.
+
+const PRIORITIES = ['hot', 'warm', 'cold'];
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -36,6 +40,8 @@ export default async function handler(req, res) {
     const name = (row.name || '').toString().trim();
     const email = (row.email || '').toString().trim();
     if (!name || !email) { skipped++; continue; }
+    const priority = row.priority ? String(row.priority).trim().toLowerCase() : '';
+    const followUp = row.follow_up_at ? String(row.follow_up_at).trim() : '';
     records.push({
       name,
       email,
@@ -45,6 +51,8 @@ export default async function handler(req, res) {
       page: null,
       status: row.status ? String(row.status).trim().toLowerCase() : 'new',
       notes: row.notes ? String(row.notes).trim() : null,
+      priority: PRIORITIES.includes(priority) ? priority : null,
+      follow_up_at: /^\d{4}-\d{2}-\d{2}$/.test(followUp) ? followUp : null,
       details: {},
       created_at: new Date().toISOString(),
     });
@@ -68,7 +76,7 @@ export default async function handler(req, res) {
     if (!resp.ok) {
       const errText = await resp.text();
       console.error('Supabase bulk insert failed:', errText);
-      return res.status(502).json({ error: 'Could not save leads.' });
+      return res.status(502).json({ error: 'Could not save leads. If this mentions priority or follow_up_at, run supabase-migration-bundle2.sql in Supabase first.' });
     }
     return res.status(200).json({ ok: true, inserted: records.length, skipped });
   } catch (err) {

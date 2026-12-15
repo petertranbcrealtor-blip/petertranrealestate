@@ -1,6 +1,12 @@
 // PATCH /api/lead-status
-// Body: { id: 123, status: "contacted" } and/or { id: 123, notes: "called, left voicemail" }
-// Updates a lead's status and/or private notes. Protected by the same ADMIN_TOKEN as /api/leads.
+// Body: { id: 123, status: "contacted" } and/or { id: 123, notes: "..." }
+//       and/or { id: 123, priority: "hot" } and/or { id: 123, follow_up_at: "2026-12-20" }
+// Updates a lead's status, notes, priority (Bundle 2), and/or follow-up date (Bundle 2).
+// Protected by the same ADMIN_TOKEN as /api/leads.
+// priority must be "hot" | "warm" | "cold" | null (null clears it).
+// follow_up_at must be a "YYYY-MM-DD" date string or null (null clears it).
+
+const PRIORITIES = ['hot', 'warm', 'cold'];
 
 export default async function handler(req, res) {
   if (req.method !== 'PATCH') {
@@ -14,14 +20,32 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
-  const { id, status, notes } = req.body || {};
-  if (!id || (status === undefined && notes === undefined)) {
-    return res.status(400).json({ error: 'id and at least one of status/notes are required.' });
+  const { id, status, notes, priority, follow_up_at } = req.body || {};
+  if (!id || (status === undefined && notes === undefined && priority === undefined && follow_up_at === undefined)) {
+    return res.status(400).json({ error: 'id and at least one of status/notes/priority/follow_up_at are required.' });
   }
 
   const update = {};
   if (status !== undefined) update.status = status;
   if (notes !== undefined) update.notes = notes;
+  if (priority !== undefined) {
+    if (priority === null || priority === '') {
+      update.priority = null;
+    } else if (PRIORITIES.includes(String(priority).toLowerCase())) {
+      update.priority = String(priority).toLowerCase();
+    } else {
+      return res.status(400).json({ error: 'priority must be hot, warm, cold, or null.' });
+    }
+  }
+  if (follow_up_at !== undefined) {
+    if (follow_up_at === null || follow_up_at === '') {
+      update.follow_up_at = null;
+    } else if (/^\d{4}-\d{2}-\d{2}$/.test(String(follow_up_at))) {
+      update.follow_up_at = String(follow_up_at);
+    } else {
+      return res.status(400).json({ error: 'follow_up_at must be a YYYY-MM-DD date or null.' });
+    }
+  }
 
   const supabaseUrl = process.env.SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -43,7 +67,7 @@ export default async function handler(req, res) {
     if (!resp.ok) {
       const errText = await resp.text();
       console.error('Supabase update failed:', errText);
-      return res.status(502).json({ error: 'Could not update lead.' });
+      return res.status(502).json({ error: 'Could not update lead. If this mentions priority or follow_up_at, run supabase-migration-bundle2.sql in Supabase first.' });
     }
     return res.status(200).json({ ok: true });
   } catch (err) {

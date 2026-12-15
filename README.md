@@ -4,6 +4,13 @@ Replaces the Lofty-hosted site and its ~$80/mo CRM. This is a static HTML/CSS/JS
 site with two serverless functions for lead capture, plus a private CRM dashboard.
 Realistic monthly cost once live: **$0–$20/mo** (domain renewal aside), versus $80/mo on Lofty.
 
+## Bundle 2 update (Dec 2026) — priority + follow-ups
+
+- Every lead now has a **priority** (Hot / Warm / Cold) and a **follow-up date** in the CRM dashboard.
+- Overdue follow-ups are highlighted, with a banner at the top of /admin/ counting overdue + due-today leads (click it to filter to them). Closed/lost leads never count as due.
+- Priority and follow-up also work in Add Lead, CSV import (`priority`, `follow_up_at` columns), and CSV export.
+- **One-time setup:** run `supabase-migration-bundle2.sql` once in the Supabase SQL editor before deploying this update, or priority/follow-up saves will fail. No new environment variables.
+
 ## What's included
 
 - `index.html`, `buy.html`, `sell.html`, `about.html`, `contact.html` — the site

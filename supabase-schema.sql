@@ -12,6 +12,8 @@ create table if not exists leads (
   status text default 'new',   -- new | contacted | qualified | client | closed | lost — edit freely in the dashboard
   details jsonb,          -- catches any extra form fields (interest, propertyType, budget, timeline, etc.)
   notes text,             -- your private follow-up notes
+  priority text,          -- Bundle 2: 'hot' | 'warm' | 'cold' | null (not set)
+  follow_up_at date,      -- Bundle 2: date to follow up with this lead; null = none set
   created_at timestamptz default now()
 );
 
